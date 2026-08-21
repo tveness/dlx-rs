@@ -576,6 +576,48 @@ impl<T: PartialEq + Debug + Clone> Solver<T> {
         }
     }
 
+    /// Implements algorithm X as a finite state machine
+    ///
+    /// Allows cancelling the algorithm by returning true from the `is_canceled` closure.
+    /// The closure is called after some amount of iterations.
+    pub fn solve_cancelable<'a>(&mut self, is_canceled: &'a dyn Fn() -> bool) -> Option<Vec<T>> {
+        // Follows stages of algorithm description in Fasc 5c, Knuth
+
+        // The only ways to break this loop are to yield a solution via X2 or to
+        // have exhausted all solutions via X8
+
+        let mut i: u16 = 0;
+        loop {
+            (i, _) = i.overflowing_add(1);
+            if i == 0 && is_canceled() {
+                return None;
+            }
+
+            match self.stage {
+                Stage::X2 => {
+                    if let Some(z) = self.x2() {
+                        return Some(z);
+                    }
+                }
+                Stage::X3 => {
+                    self.x3x4();
+                }
+                Stage::X5 => {
+                    self.x5();
+                }
+                Stage::X6 => {
+                    self.x6();
+                }
+                Stage::X8 => match self.x8() {
+                    true => {}
+                    false => {
+                        return None;
+                    }
+                },
+            };
+        }
+    }
+
     /// Returns a solution in a human-understandable form
     ///
     /// The solution vector `sol_vec` stores each of the OptionElements which
