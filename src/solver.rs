@@ -581,10 +581,9 @@ impl<T: PartialEq + Debug + Clone> Solver<T> {
 
     /// Implements algorithm X as a finite state machine
     ///
-    /// Allows cancelling the algorithm by setting the `cancel_atomic` to true.
-    /// The actual cancellation does not happen instantly.
-    /// Instead, it is checked for every few iterations.
-    pub fn solve_cancelable(&mut self, cancel_atomic: Arc<AtomicBool>) -> Option<Vec<T>> {
+    /// Allows cancelling the algorithm by returning true from the `is_canceled` closure.
+    /// The closure is called after some amount of iterations.
+    pub fn solve_cancelable<'a>(&mut self, is_canceled: &'a dyn Fn() -> bool) -> Option<Vec<T>> {
         // Follows stages of algorithm description in Fasc 5c, Knuth
 
         // The only ways to break this loop are to yield a solution via X2 or to
@@ -593,7 +592,7 @@ impl<T: PartialEq + Debug + Clone> Solver<T> {
         let mut i: i16 = 0;
         loop {
             (i, _) = i.overflowing_add(1);
-            if i == 0 && cancel_atomic.load(Ordering::Relaxed) {
+            if i == 0 && is_canceled() {
                 return None;
             }
 
