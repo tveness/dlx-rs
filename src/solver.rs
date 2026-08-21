@@ -1,5 +1,8 @@
 use std::collections::HashMap;
 use std::fmt::{self, Debug};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 type Index = usize;
 
 #[derive(Clone, Debug)]
@@ -551,6 +554,49 @@ impl<T: PartialEq + Debug + Clone> Solver<T> {
         // The only ways to break this loop are to yield a solution via X2 or to
         // have exhausted all solutions via X8
         loop {
+            match self.stage {
+                Stage::X2 => {
+                    if let Some(z) = self.x2() {
+                        return Some(z);
+                    }
+                }
+                Stage::X3 => {
+                    self.x3x4();
+                }
+                Stage::X5 => {
+                    self.x5();
+                }
+                Stage::X6 => {
+                    self.x6();
+                }
+                Stage::X8 => match self.x8() {
+                    true => {}
+                    false => {
+                        return None;
+                    }
+                },
+            };
+        }
+    }
+
+    /// Implements algorithm X as a finite state machine
+    ///
+    /// Allows cancelling the algorithm by setting the `cancel_atomic` to true.
+    /// The actual cancellation does not happen instantly.
+    /// Instead, it is checked for every few iterations.
+    pub fn solve_cancelable(&mut self, cancel_atomic: Arc<AtomicBool>) -> Option<Vec<T>> {
+        // Follows stages of algorithm description in Fasc 5c, Knuth
+
+        // The only ways to break this loop are to yield a solution via X2 or to
+        // have exhausted all solutions via X8
+
+        let mut i: i16 = 0;
+        loop {
+            (i, _) = i.overflowing_add(1);
+            if i == 0 && cancel_atomic.load(Ordering::Relaxed) {
+                return None;
+            }
+
             match self.stage {
                 Stage::X2 => {
                     if let Some(z) = self.x2() {
