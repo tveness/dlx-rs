@@ -1,8 +1,5 @@
 use std::collections::HashMap;
 use std::fmt::{self, Debug};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
 type Index = usize;
 
 #[derive(Clone, Debug)]
@@ -589,7 +586,7 @@ impl<T: PartialEq + Debug + Clone> Solver<T> {
         // The only ways to break this loop are to yield a solution via X2 or to
         // have exhausted all solutions via X8
 
-        let mut i: i16 = 0;
+        let mut i: u16 = 0;
         loop {
             (i, _) = i.overflowing_add(1);
             if i == 0 && is_canceled() {
